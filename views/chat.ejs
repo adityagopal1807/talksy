@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+
+<div class="container">
+
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <h3 class="logo">Talksy</h3>
+
+    <% users.forEach(u => { %>
+      <div class="user" onclick="selectUser(<%= u.id %>, '<%= u.name %>')">
+        <span><%= u.name %></span>
+      </div>
+    <% }) %>
+  </div>
+
+  <!-- Chat Section -->
+  <div class="chat">
+
+    <!-- Header -->
+    <div class="chat-header">
+      <h3 id="chatUser">Select a user</h3>
+      <span id="status">Offline</span>
+    </div>
+
+    <!-- Messages -->
+    <div id="messages"></div>
+
+    <!-- Reply Box -->
+    <div id="replyBox" class="reply-box" style="display:none;">
+      <span id="replyText"></span>
+      <button onclick="cancelReply()">✖</button>
+    </div>
+
+    <!-- Input -->
+    <div class="input-box">
+      <input id="msg" placeholder="Type a message...">
+
+      <input type="file" id="file" hidden>
+      <button onclick="document.getElementById('file').click()">📎</button>
+
+      <button onclick="sendMessage()">➤</button>
+    </div>
+
+    <!-- Emoji -->
+    <emoji-picker class="emoji"></emoji-picker>
+
+  </div>
+
+</div>
+
+<script src="/socket.io/socket.io.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/emoji-picker-element"></script>
+
+<script>
+const socket = io();
+const userId = <%= user.id %>;
+
+let receiverId;
+let replyTo = null;
+
+socket.emit("join", userId);
+
+
+// SELECT USER
+function selectUser(id, name) {
+  receiverId = id;
+  document.getElementById("chatUser").innerText = name;
+}
+
+
+// SEND MESSAGE
+function sendMessage() {
+  const message = msg.value;
+
+  if (!receiverId) return alert("Select a user");
+
+  socket.emit("sendMessage", {
+    sender_id: userId,
+    receiver_id: receiverId,
+    message,
+    reply_to: replyTo
+  });
+
+  msg.value = "";
+  cancelReply();
+}
+
+
+// FILE UPLOAD
+document.getElementById("file").addEventListener("change", () => {
+  const file = document.getElementById("file").files[0];
+  const fd = new FormData();
+  fd.append("file", file);
+
+  fetch("/upload", { method: "POST", body: fd })
+    .then(res => res.json())
+    .then(data => {
+      socket.emit("sendMessage", {
+        sender_id: userId,
+        receiver_id: receiverId,
+        file_url: data.file_url,
+        type: "image"
+      });
+    });
+});
+
+
+// RECEIVE MESSAGE
+socket.on("receiveMessage", data => {
+  renderMessage(data);
+
+  // mark seen
+  socket.emit("markSeen", {
+    messageId: data.id,
+    sender_id: data.sender_id
+  });
+});
+
+
+// RENDER MESSAGE
+function renderMessage(data) {
+
+  let content = data.message;
+
+  if (data.type === "image") {
+    content = `<img src="${data.file_url}" class="img-msg">`;
+  }
+
+  let replyHtml = "";
+  if (data.reply_message) {
+    replyHtml = `<div class="reply">${data.reply_message}</div>`;
+  }
+
+  const type = data.sender_id == userId ? "sent" : "received";
+
+  document.getElementById("messages").innerHTML += `
+    <div class="message ${type}" id="msg-${data.id}" onclick="setReply(${data.id}, '${data.message}')">
+      ${replyHtml}
+      <div>${content}</div>
+
+      <div class="actions">
+        <span onclick="editMsg(${data.id})">✏</span>
+        <span onclick="deleteMsg(${data.id})">🗑</span>
+      </div>
+    </div>
+  `;
+
+  scrollBottom();
+}
+
+
+// DELETE
+function deleteMsg(id) {
+  socket.emit("deleteMessage", id);
+}
+
+socket.on("messageDeleted", id => {
+  document.getElementById("msg-" + id)?.remove();
+});
+
+
+// EDIT
+function editMsg(id) {
+  const newMsg = prompt("Edit message:");
+  if (!newMsg) return;
+
+  socket.emit("editMessage", { id, newMessage: newMsg });
+}
+
+socket.on("messageEdited", data => {
+  document.querySelector(`#msg-${data.id} div`).innerText = data.newMessage;
+});
+
+
+// REPLY
+function setReply(id, text) {
+  replyTo = id;
+  replyBox.style.display = "flex";
+  replyText.innerText = text;
+}
+
+function cancelReply() {
+  replyTo = null;
+  replyBox.style.display = "none";
+}
+
+
+// SCROLL
+function scrollBottom() {
+  const msgBox = document.getElementById("messages");
+  msgBox.scrollTop = msgBox.scrollHeight;
+}
+
+
+// EMOJI
+document.querySelector("emoji-picker")
+.addEventListener("emoji-click", e => {
+  msg.value += e.detail.unicode;
+});
+
+
+// ONLINE USERS
+socket.on("onlineUsers", users => {
+  if (users.includes(String(receiverId))) {
+    status.innerText = "Online";
+  } else {
+    status.innerText = "Offline";
+  }
+});
+</script>
+
+</body>
+</html>

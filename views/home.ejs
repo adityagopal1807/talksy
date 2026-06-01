@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <link rel="stylesheet" href="/css/home.css">
+</head>
+<body>
+
+<!-- 🌌 BACKGROUND -->
+<div class="bg">
+  <div class="blob blob1"></div>
+  <div class="blob blob2"></div>
+  <div class="blob blob3"></div>
+</div>
+
+<!-- 🔝 NAVBAR -->
+<nav class="navbar">
+  <h2>Talksy</h2>
+
+  <div class="nav-links">
+    <a href="#">Home</a>
+    <a href="#features">Features</a>
+    <a href="#faq">FAQ</a>
+  </div>
+
+  <div class="nav-actions">
+    <button onclick="scrollToSection()">Get Started</button>
+    <button class="logout-btn" onclick="logout()">Logout</button>
+  </div>
+</nav>
+
+<!-- 🚀 HERO -->
+<section class="hero">
+  <h1>Private Chat Rooms</h1>
+  <p>Create rooms. Share code. Chat instantly.</p>
+
+  <div class="hero-actions">
+    <button onclick="createRoom()">Create Room</button>
+
+    <div class="join">
+      <input id="roomCode" placeholder="Enter room code">
+      <button onclick="joinRoom()">Join</button>
+    </div>
+  </div>
+</section>
+
+<!-- ✨ FEATURES -->
+<section class="features" id="features">
+
+  <div class="feature">
+    <h3>⚡ Real-Time</h3>
+    <p>Instant messaging with zero delay</p>
+  </div>
+
+  <div class="feature">
+    <h3>🔒 Private Rooms</h3>
+    <p>Join with a secure room code</p>
+  </div>
+
+  <div class="feature">
+    <h3>🎨 Modern UI</h3>
+    <p>Clean and smooth experience</p>
+  </div>
+
+</section>
+
+<!-- 📘 DETAILS -->
+<section class="details">
+  <h2>Why Talksy?</h2>
+  <p>
+    Talksy allows users to create private chat rooms instantly with Just signup.
+    Share your room code and start chatting in real-time with a smooth UI experience.
+  </p>
+</section>
+
+<!-- ❓ FAQ -->
+<section class="faq" id="faq">
+
+  <div class="faq-item" onclick="toggleFAQ(this)">
+    <h4>How do I create a room?</h4>
+    <p>Click on "Create Room" and share the generated code.</p>
+  </div>
+
+  <div class="faq-item" onclick="toggleFAQ(this)">
+    <h4>Is it secure?</h4>
+    <p>Yes, only users with the room code can join.</p>
+  </div>
+
+  <div class="faq-item" onclick="toggleFAQ(this)">
+    <h4>Do I need to sign up?</h4>
+    <p>Yes signup required. Just create and chat instantly.</p>
+  </div>
+
+</section>
+
+<!-- 📩 FOOTER -->
+<footer>
+  <p>© 2026 Talksy | Built by TalkSy</p>
+</footer>
+
+<script>
+function createRoom() {
+  fetch("/create-room", { method: "POST" })
+    .then(res => res.json())
+    .then(data => {
+      window.location.href = "/room/" + data.code;
+    });
+}
+function logout() {
+  fetch("/logout", { method: "POST" })
+    .then(() => {
+      window.location.href = "/";
+    })
+    .catch(() => {
+      window.location.href = "/";
+    });
+}
+function joinRoom() {
+  const code = roomCode.value.trim();
+  if (!code) return;
+  window.location.href = "/room/" + code;
+}
+
+function scrollToSection() {
+  window.scrollTo({ top: window.innerHeight, behavior: "smooth" });
+}
+
+/* FAQ TOGGLE */
+function toggleFAQ(el) {
+  el.classList.toggle("active");
+}
+
+/* PARTICLES (UNCHANGED) 
+for (let i = 0; i < 40; i++) {
+  const p = document.createElement("div");
+  p.className = "particle";
+  p.style.left = Math.random() * 100 + "vw";
+  p.style.animationDuration = (10 + Math.random()*20) + "s";
+  document.body.appendChild(p);
+}*/
+/* PARTICLES (FIXED + SMOOTH) */
+for (let i = 0; i < 50; i++) {
+  const p = document.createElement("div");
+  p.className = "particle";
+
+  // random start position
+  p.style.left = Math.random() * 100 + "vw";
+  p.style.top = Math.random() * 100 + "vh";
+
+  // random size (more realistic)
+  const size = Math.random() * 2 + 1;
+  p.style.width = size + "px";
+  p.style.height = size + "px";
+
+  // animate upward
+  p.animate(
+    [
+      { transform: "translateY(0px)", opacity: 0 },
+      { opacity: 0.7 },
+      { transform: "translateY(-120vh)", opacity: 0 }
+    ],
+    {
+      duration: 8000 + Math.random() * 10000,
+      iterations: Infinity
+    }
+  );
+
+  document.body.appendChild(p);
+}
+/* PARALLAX BLOBS */
+document.addEventListener("mousemove", (e) => {
+  const blobs = document.querySelectorAll(".blob");
+  blobs.forEach((blob, i) => {
+    const speed = (i + 1) * 10;
+    const x = (window.innerWidth / 2 - e.clientX) / speed;
+    const y = (window.innerHeight / 2 - e.clientY) / speed;
+    blob.style.transform = `translate(${x}px, ${y}px)`;
+  });
+});
+</script>
+
+</body>
+</html>

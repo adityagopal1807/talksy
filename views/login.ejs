@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Login - Talksy</title>
+  <link rel="stylesheet" href="/css/auth.css">
+</head>
+<body>
+
+<div class="auth-container">
+  <div class="auth-box">
+    <h2>Welcome Back</h2>
+
+    <form id="loginForm">
+      <input type="email" name="email" placeholder="Email" required>
+      <input type="password" name="password" placeholder="Password" required>
+
+      <!-- 🔥 ERROR MESSAGE -->
+      <div id="errorBox" class="error-msg"></div>
+
+      <button type="submit">Login</button>
+    </form>
+
+    <p style="text-align:right; font-size:13px;">
+      <a href="/reset-password">Forgot Password?</a>
+    </p>
+
+    <p>Don't have an account? <a href="/register">Register</a></p>
+  </div>
+</div>
+
+<script>
+const form = document.getElementById("loginForm");
+const errorBox = document.getElementById("errorBox");
+
+form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const formData = new FormData(form);
+  const data = Object.fromEntries(formData);
+
+  const res = await fetch("/login", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify(data)
+  });
+
+  const result = await res.json();
+
+  if (!result.success) {
+    showError(result.message);
+  } else {
+    window.location.href = "/home";
+  }
+});
+
+function showError(msg) {
+  errorBox.innerText = msg;
+  errorBox.classList.add("show");
+
+  setTimeout(() => {
+    errorBox.classList.remove("show");
+  }, 3000);
+}
+</script>
+
+</body>
+</html>

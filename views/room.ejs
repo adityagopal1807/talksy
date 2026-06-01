@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Talksy — Room</title>
+<link rel="stylesheet" href="/css/room.css">
+</head>
+<body>
+
+<!-- ════ LAYOUT ════ -->
+<div class="app">
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sb-logo">💬 Talksy</div>
+
+    <div class="sb-room">
+      <div class="sb-label">Room Code</div>
+      <div class="sb-code-row">
+        <code id="roomCode"><%= room.room_code %></code>
+        <button class="icon-btn" onclick="copyCode()" title="Copy">⎘</button>
+      </div>
+    </div>
+
+    <!-- Pinned message strip -->
+    <div id="pinnedStrip" class="pinned-strip hidden">
+      <span class="pin-icon">📌</span>
+      <div class="pin-body">
+        <div class="pin-lbl">Pinned</div>
+        <div class="pin-txt" id="pinnedTxt"></div>
+      </div>
+      <button class="icon-btn" onclick="doUnpin()" title="Unpin">✕</button>
+    </div>
+
+    <div class="sb-label" style="padding:0 14px;margin-top:10px">Online</div>
+    <div id="membersList" class="members-list"></div>
+
+    <div class="sb-bottom">
+      <button class="btn-game"  onclick="openGame()">🎮 Games</button>
+      <button class="btn-leave" onclick="location.href='/home'">← Leave</button>
+    </div>
+  </aside>
+
+  <!-- CHAT -->
+  <main class="chat-panel">
+
+    <header class="chat-header">
+      <div class="ch-left">
+        <span class="ch-title">Chat Room</span>
+        <span id="typingBar" class="typing-bar"></span>
+      </div>
+      <div class="ch-right">
+        <input id="search" class="search-inp" placeholder="🔍 Search…" oninput="searchMsg()">
+        <button class="btn-call audio" onclick="startCall('audio')">📞 Voice</button>
+        <button class="btn-call video" onclick="startCall('video')">🎥 Video</button>
+      </div>
+    </header>
+
+    <div class="messages-wrap" id="messagesWrap">
+      <div id="messages"></div>
+    </div>
+
+    <!-- Edit notice bar -->
+    <div id="editBar" class="edit-bar hidden">
+      <span>✏️ Editing message</span>
+      <button onclick="cancelEdit()">✕</button>
+    </div>
+
+    <footer class="input-bar">
+      <button class="icon-btn" id="emojiBtn" onclick="toggleEmoji()">😀</button>
+      <button class="icon-btn" onclick="fileInput.click()">📎</button>
+      <button class="icon-btn" id="recBtn"   onclick="toggleRec()">🎤</button>
+      <input id="msg" class="msg-inp" placeholder="Type a message…"
+             onkeydown="handleKey(event)" oninput="onTyping()">
+      <button class="btn-send" onclick="sendMessage()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+             stroke="currentColor" stroke-width="2.5">
+          <line x1="22" y1="2" x2="11" y2="13"/>
+          <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+        </svg>
+      </button>
+    </footer>
+
+  </main>
+</div>
+
+<!-- Custom emoji picker — no external dependency -->
+<div id="emojiWrap" class="emoji-wrap hidden">
+  <div class="ep-search-row">
+    <input id="epSearch" class="ep-search" placeholder="Search emoji…" oninput="epFilter(this.value)">
+  </div>
+  <div class="ep-cats" id="epCats"></div>
+  <div class="ep-grid" id="epGrid"></div>
+</div>
+
+<input type="file" id="fileInput" hidden>
+
+<!-- ════ CALL OVERLAY ════ -->
+<div id="callOverlay" class="call-overlay hidden">
+
+  <div id="ringingBox" class="ringing-box hidden">
+    <div class="ring-avatar">📞</div>
+    <div class="ring-name" id="callerNameEl">Someone</div>
+    <div class="ring-sub"  id="callTypeLabel">is calling…</div>
+    <div class="ring-btns">
+      <button class="btn-accept" onclick="acceptCall()">✅ Accept</button>
+      <button class="btn-reject" onclick="rejectCall()">❌ Decline</button>
+    </div>
+  </div>
+
+  <div id="activeCall" class="active-call hidden">
+    <div id="videoGrid" class="video-grid">
+      <div class="vid-wrap">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <div class="vid-name" id="remoteLabel">Peer</div>
+      </div>
+      <div class="vid-wrap pip">
+        <video id="localVideo" autoplay muted playsinline></video>
+        <div class="vid-name">You</div>
+      </div>
+    </div>
+    <div id="voiceCard" class="voice-card hidden">
+      <div class="voice-avatar">🎙️</div>
+      <div class="voice-name"   id="voiceNameEl">Peer</div>
+      <div class="voice-status" id="voiceStatus">Connecting…</div>
+      <div class="voice-timer"  id="callTimer">00:00</div>
+    </div>
+    <div class="call-controls">
+      <button class="ctrl" id="ctrlMic" onclick="toggleMic()">🎤</button>
+      <button class="ctrl" id="ctrlCam" onclick="toggleCam()">📷</button>
+      <button class="ctrl end"          onclick="endCall()">📵</button>
+    </div>
+    <div class="call-status" id="callStatusEl">Connecting…</div>
+  </div>
+
+</div>
+
+<!-- ════ CONTEXT MENU ════ -->
+<div id="ctxMenu" class="ctx-menu hidden">
+  <button id="ctxEditBtn" onclick="ctxEdit()">✏️ Edit</button>
+  <button onclick="ctxPin()">📌 Pin / Unpin</button>
+  <button onclick="ctxDelete()">🗑️ Delete</button>
+</div>
+
+<!-- ════ GAME MODAL ════ -->
+<div id="gameModal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <span>🎮 Games</span>
+      <button class="icon-btn" onclick="closeGame()">✕</button>
+    </div>
+    <div id="gameMenu" class="game-menu">
+      <button class="game-opt" onclick="inviteGame('ttt')">⭕ Tic Tac Toe</button>
+      <button class="game-opt" onclick="inviteGame('rps')">✂️ Rock Paper Scissors</button>
+    </div>
+    <div id="gameWait" class="game-center hidden">
+      <div class="spinner"></div><p>Waiting for opponent…</p>
+      <button onclick="closeGame()">Cancel</button>
+    </div>
+    <div id="gameInvBanner" class="game-center hidden">
+      <p><b id="inviterName"></b> wants to play <b id="inviteGameType"></b>!</p>
+      <button class="btn-accept" onclick="acceptGame()">Accept</button>
+      <button class="btn-reject" onclick="closeGame()">Decline</button>
+    </div>
+    <div id="tttBoard" class="ttt hidden">
+      <div class="ttt-status" id="tttStatus"></div>
+      <div class="ttt-grid"   id="tttGrid"></div>
+      <div class="game-actions">
+        <button onclick="resetGame()">🔄 Rematch</button>
+        <button onclick="quitGame()">🚪 Quit</button>
+      </div>
+    </div>
+    <div id="rpsBoard" class="rps hidden">
+      <div class="ttt-status" id="rpsStatus">Pick your move!</div>
+      <div class="rps-btns">
+        <button class="rps-btn" onclick="rpsMove('rock')">🪨<br>Rock</button>
+        <button class="rps-btn" onclick="rpsMove('paper')">📄<br>Paper</button>
+        <button class="rps-btn" onclick="rpsMove('scissors')">✂️<br>Scissors</button>
+      </div>
+      <div class="rps-result" id="rpsResult"></div>
+      <div class="game-actions">
+        <button onclick="resetGame()">🔄 Rematch</button>
+        <button onclick="quitGame()">🚪 Quit</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ SCRIPTS ════ -->
+<script src="/socket.io/socket.io.js"></script>
+
+
+
+<script>
+// ══════════════════════════════════════════════
+//  SETUP
+// ══════════════════════════════════════════════
+const socket   = io();
+const userId   = <%= user.id %>;
+const roomId   = <%= room.id %>;
+const username = "<%= user.name %>";
+
+socket.emit("joinRoom", { roomId, userId, username });
+
+// ══════════════════════════════════════════════
+//  MEMBERS
+// ══════════════════════════════════════════════
+socket.on("roomMembers", members => {
+  membersList.innerHTML = members
+    .map(m => `<div class="member"><span class="dot"></span>${esc(m.username)}</div>`)
+    .join("");
+});
+
+// ══════════════════════════════════════════════
+//  EMOJI PICKER — self-contained, no CDN needed
+// ══════════════════════════════════════════════
+const EMOJIS = {
+  "😀":"Smileys","😁":"Smileys","😂":"Smileys","🤣":"Smileys","😃":"Smileys",
+  "😄":"Smileys","😅":"Smileys","😆":"Smileys","😉":"Smileys","😊":"Smileys",
+  "😋":"Smileys","😎":"Smileys","😍":"Smileys","🥰":"Smileys","😘":"Smileys",
+  "😗":"Smileys","😙":"Smileys","😚":"Smileys","🙂":"Smileys","🤗":"Smileys",
+  "🤩":"Smileys","🤔":"Smileys","🤨":"Smileys","😐":"Smileys","😑":"Smileys",
+  "😶":"Smileys","🙄":"Smileys","😏":"Smileys","😣":"Smileys","😥":"Smileys",
+  "😮":"Smileys","🤐":"Smileys","😯":"Smileys","😪":"Smileys","😫":"Smileys",
+  "😴":"Smileys","😌":"Smileys","😛":"Smileys","😜":"Smileys","😝":"Smileys",
+  "🤤":"Smileys","😒":"Smileys","😓":"Smileys","😔":"Smileys","😕":"Smileys",
+  "🙃":"Smileys","🤑":"Smileys","😲":"Smileys","😷":"Smileys","🤒":"Smileys",
+  "🤕":"Smileys","🤢":"Smileys","🤧":"Smileys","😵":"Smileys","😤":"Smileys",
+  "😠":"Smileys","😡":"Smileys","🤬":"Smileys","😈":"Smileys","💀":"Smileys",
+  "💩":"Smileys","🤡":"Smileys","👻":"Smileys","👽":"Smileys","🤖":"Smileys",
+  "😺":"Smileys","😸":"Smileys","😹":"Smileys","😻":"Smileys","😼":"Smileys",
+  "😽":"Smileys","🙀":"Smileys","😿":"Smileys","😾":"Smileys",
+  "👋":"People","🤚":"People","🖐":"People","✋":"People","🖖":"People",
+  "👌":"People","🤌":"People","🤏":"People","✌":"People","🤞":"People",
+  "🤟":"People","🤘":"People","🤙":"People","👈":"People","👉":"People",
+  "👆":"People","🖕":"People","👇":"People","☝":"People","👍":"People",
+  "👎":"People","✊":"People","👊":"People","🤛":"People","🤜":"People",
+  "👏":"People","🙌":"People","👐":"People","🤲":"People","🤝":"People",
+  "🙏":"People","💪":"People","🦾":"People","🦿":"People","🦵":"People",
+  "👦":"People","👧":"People","👨":"People","👩":"People","👴":"People",
+  "👵":"People","👶":"People","👼":"People","🧑":"People","🧒":"People",
+  "❤":"Hearts","🧡":"Hearts","💛":"Hearts","💚":"Hearts","💙":"Hearts",
+  "💜":"Hearts","🖤":"Hearts","🤍":"Hearts","🤎":"Hearts","💔":"Hearts",
+  "❣":"Hearts","💕":"Hearts","💞":"Hearts","💓":"Hearts","💗":"Hearts",
+  "💖":"Hearts","💘":"Hearts","💝":"Hearts","💟":"Hearts","☮":"Hearts",
+  "🐶":"Animals","🐱":"Animals","🐭":"Animals","🐹":"Animals","🐰":"Animals",
+  "🦊":"Animals","🐻":"Animals","🐼":"Animals","🐨":"Animals","🐯":"Animals",
+  "🦁":"Animals","🐮":"Animals","🐷":"Animals","🐸":"Animals","🐵":"Animals",
+  "🐔":"Animals","🐧":"Animals","🐦":"Animals","🦆":"Animals","🦅":"Animals",
+  "🦉":"Animals","🦇":"Animals","🐺":"Animals","🐗":"Animals","🐴":"Animals",
+  "🦄":"Animals","🐝":"Animals","🐛":"Animals","🦋":"Animals","🐌":"Animals",
+  "🍎":"Food","🍊":"Food","🍋":"Food","🍇":"Food","🍓":"Food","🫐":"Food",
+  "🍈":"Food","🍒":"Food","🍑":"Food","🥭":"Food","🍍":"Food","🥥":"Food",
+  "🥝":"Food","🍅":"Food","🍆":"Food","🥑":"Food","🌽":"Food","🌶":"Food",
+  "🍕":"Food","🍔":"Food","🍟":"Food","🌭":"Food","🍿":"Food","🧂":"Food",
+  "🍰":"Food","🎂":"Food","🧁":"Food","🍩":"Food","🍪":"Food","🍫":"Food",
+  "☕":"Food","🍵":"Food","🧃":"Food","🥤":"Food","🍺":"Food","🍻":"Food",
+  "🚗":"Travel","🚕":"Travel","🚙":"Travel","🚌":"Travel","✈":"Travel",
+  "🚀":"Travel","🛸":"Travel","⛵":"Travel","🚢":"Travel","🏠":"Travel",
+  "🏡":"Travel","🌍":"Travel","🌎":"Travel","🌏":"Travel","🗺":"Travel",
+  "⛰":"Travel","🏔":"Travel","🌋":"Travel","🗻":"Travel","🏕":"Travel",
+  "⚽":"Sports","🏀":"Sports","🏈":"Sports","⚾":"Sports","🥎":"Sports",
+  "🎾":"Sports","🏐":"Sports","🏉":"Sports","🎱":"Sports","🏓":"Sports",
+  "🏸":"Sports","🥊":"Sports","🥋":"Sports","⛳":"Sports","🎯":"Sports",
+  "🎮":"Objects","💻":"Objects","📱":"Objects","⌨":"Objects","🖥":"Objects",
+  "🖨":"Objects","🖱":"Objects","💾":"Objects","💿":"Objects","📷":"Objects",
+  "📸":"Objects","📹":"Objects","🎥":"Objects","📞":"Objects","☎":"Objects",
+  "📺":"Objects","📻":"Objects","🎵":"Objects","🎶":"Objects","🎸":"Objects",
+  "🎹":"Objects","🎺":"Objects","🎻":"Objects","🥁":"Objects","🎷":"Objects",
+  "🔑":"Objects","🗝":"Objects","🔒":"Objects","🔓":"Objects","🔨":"Objects",
+  "🪓":"Objects","⚔":"Objects","🔫":"Objects","🛡":"Objects","🔧":"Objects",
+  "💡":"Objects","🔦":"Objects","🕯":"Objects","🪔":"Objects","🧯":"Objects",
+  "💰":"Objects","💳":"Objects","💎":"Objects","⚖":"Objects","📦":"Objects",
+  "✉":"Objects","📧":"Objects","📨":"Objects","📩":"Objects","📤":"Objects",
+  "🌟":"Symbols","⭐":"Symbols","✨":"Symbols","💫":"Symbols","🔥":"Symbols",
+  "💥":"Symbols","❄":"Symbols","🌊":"Symbols","💧":"Symbols","🌈":"Symbols",
+  "☀":"Symbols","🌤":"Symbols","⛅":"Symbols","🌥":"Symbols","🌦":"Symbols",
+  "🌧":"Symbols","⛈":"Symbols","🌩":"Symbols","🌨":"Symbols","❓":"Symbols",
+  "❗":"Symbols","‼":"Symbols","⁉":"Symbols","💯":"Symbols","🔴":"Symbols",
+  "🟠":"Symbols","🟡":"Symbols","🟢":"Symbols","🔵":"Symbols","🟣":"Symbols",
+  "⚫":"Symbols","⚪":"Symbols","🟤":"Symbols","✅":"Symbols","❌":"Symbols",
+  "🆗":"Symbols","🆙":"Symbols","🆕":"Symbols","🆓":"Symbols","🔝":"Symbols",
+};
+
+const CAT_ICONS = {
+  Smileys:"😀", People:"👋", Hearts:"❤️", Animals:"🐶",
+  Food:"🍎", Travel:"✈️", Sports:"⚽", Objects:"🔑", Symbols:"🌟"
+};
+
+let epActiveCat = "Smileys";
+
+function epBuild() {
+  // build category tabs
+  const cats = [...new Set(Object.values(EMOJIS))];
+  epCats.innerHTML = cats.map(c =>
+    `<button class="ep-cat${c===epActiveCat?" active":""}" onclick="epSetCat('${c}')" title="${c}">${CAT_ICONS[c]||c[0]}</button>`
+  ).join("");
+  epRender(epActiveCat);
+}
+
+function epSetCat(cat) {
+  epActiveCat = cat; epSearch.value = "";
+  document.querySelectorAll(".ep-cat").forEach(b => b.classList.toggle("active", b.title===cat));
+  epRender(cat);
+}
+
+function epRender(cat) {
+  const list = Object.entries(EMOJIS).filter(([,c])=>c===cat).map(([e])=>e);
+  epGrid.innerHTML = list.map(e =>
+    `<button class="ep-em" onclick="pickEmoji('${e}')">${e}</button>`
+  ).join("");
+}
+
+function epFilter(q) {
+  if (!q) { epRender(epActiveCat); return; }
+  const all = Object.keys(EMOJIS);
+  epGrid.innerHTML = all.map(e =>
+    `<button class="ep-em" onclick="pickEmoji('${e}')">${e}</button>`
+  ).join("");
+}
+
+function pickEmoji(e) {
+  msg.value += e;
+  emojiWrap.classList.add("hidden");
+  msg.focus();
+}
+
+function toggleEmoji() {
+  const wasHidden = emojiWrap.classList.contains("hidden");
+  emojiWrap.classList.toggle("hidden");
+  if (wasHidden) {
+    const btnR = emojiBtn.getBoundingClientRect();
+    emojiWrap.style.bottom = (window.innerHeight - btnR.top + 8) + "px";
+    emojiWrap.style.left   = Math.max(4, btnR.left - 10) + "px";
+    if (!epGrid.innerHTML) epBuild();
+  }
+}
+
+document.addEventListener("click", e => {
+  if (!e.target.closest("#emojiWrap") && !e.target.closest("#emojiBtn"))
+    emojiWrap.classList.add("hidden");
+});
+
+// ══════════════════════════════════════════════
+//  FILE SHARE
+// ══════════════════════════════════════════════
+fileInput.onchange = () => {
+  const f = fileInput.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = () => socket.emit("sendRoomMessage", {
+    room_id: roomId, sender_id: userId, file_url: r.result, type: "file"
+  });
+  r.readAsDataURL(f);
+  fileInput.value = "";
+};
+
+// ══════════════════════════════════════════════
+//  MESSAGES
+// ══════════════════════════════════════════════
+const msgStore  = {};   // id → { text, username, sender_id }
+let   editingId = null;
+let   pinnedId  = null;
+
+function sendMessage() {
+  const v = msg.value.trim(); if (!v) return;
+
+  if (editingId) {
+    socket.emit("editMessage", { roomId, messageId: editingId, newText: v });
+    cancelEdit();
+    return;
+  }
+  socket.emit("sendRoomMessage", { room_id: roomId, sender_id: userId, message: v, type: "text" });
+  msg.value = "";
+  socket.emit("stopTyping", { roomId });
+}
+
+function handleKey(e) {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+socket.on("roomMessage", d => {
+  const me = d.sender_id == userId;
+  const id = d.messageId || Date.now();
+  msgStore[id] = { text: d.message, username: d.username, sender_id: d.sender_id };
+
+  const div = document.createElement("div");
+  div.className = "msg " + (me ? "me" : "them");
+  div.id = "msg_" + id;
+  div.setAttribute("data-id", id);
+  div.innerHTML = `
+    <div class="bubble">
+      ${!me ? `<div class="msg-sender">${esc(d.username)}</div>` : ""}
+      <div class="msg-body" id="body_${id}">${buildBody(d)}</div>
+      <div class="msg-time">${d.time}</div>
+    </div>`;
+
+  // right-click context menu
+  div.addEventListener("contextmenu", e => {
+    e.preventDefault();
+    openCtx(e, id, me);
+  });
+
+  messages.appendChild(div);
+  messagesWrap.scrollTop = messagesWrap.scrollHeight;
+});
+
+function buildBody(d) {
+  if (d.type === "file") {
+    return d.file_url.startsWith("data:image")
+      ? `<img src="${d.file_url}" class="msg-img">`
+      : `<a href="${d.file_url}" download class="msg-link">📎 Download</a>`;
+  }
+  if (d.type === "audio") {
+    return `<audio controls src="${d.file_url}" class="msg-audio"></audio>`;
+  }
+  return esc(d.message || "").replace(/\n/g, "<br>");
+}
+
+function searchMsg() {
+  const v = search.value.toLowerCase();
+  document.querySelectorAll(".msg").forEach(m => {
+    m.style.display = m.innerText.toLowerCase().includes(v) ? "" : "none";
+  });
+}
+
+// ── EDIT ──────────────────────────────────────
+socket.on("messageEdited", ({ messageId, newText }) => {
+  const el = document.getElementById("body_" + messageId);
+  if (el) el.innerHTML = esc(newText).replace(/\n/g,"<br>") +
+    ' <span class="edited-tag">(edited)</span>';
+  if (msgStore[messageId]) msgStore[messageId].text = newText;
+});
+
+function startEdit(id) {
+  const s = msgStore[id]; if (!s) return;
+  editingId  = id;
+  msg.value  = s.text;
+  msg.focus();
+  editBar.classList.remove("hidden");
+}
+function cancelEdit() {
+  editingId = null; msg.value = ""; editBar.classList.add("hidden");
+}
+
+// ── PIN ───────────────────────────────────────
+socket.on("messagePinned", ({ messageId, pinned, text, username }) => {
+  // clear old pin highlight
+  document.querySelectorAll(".msg.pinned").forEach(m => m.classList.remove("pinned"));
+
+  if (pinned) {
+    pinnedId = messageId;
+    pinnedStrip.classList.remove("hidden");
+    pinnedTxt.textContent = username + ": " + text;
+    document.getElementById("msg_" + messageId)?.classList.add("pinned");
+  } else {
+    pinnedId = null;
+    pinnedStrip.classList.add("hidden");
+  }
+});
+
+function doUnpin() {
+  if (!pinnedId) return;
+  const s = msgStore[pinnedId] || {};
+  socket.emit("pinMessage", {
+    roomId, messageId: pinnedId, pinned: false,
+    text: s.text || "", username: s.username || ""
+  });
+}
+
+// ── CONTEXT MENU ──────────────────────────────
+let ctxId = null, ctxMe = false;
+
+function openCtx(e, id, me) {
+  ctxId = id; ctxMe = me;
+  ctxMenu.style.top  = Math.min(e.clientY, window.innerHeight - 120) + "px";
+  ctxMenu.style.left = Math.min(e.clientX, window.innerWidth  - 145) + "px";
+  ctxEditBtn.style.display = me ? "" : "none"; // edit only own msgs
+  ctxMenu.classList.remove("hidden");
+}
+document.addEventListener("click", e => {
+  if (!e.target.closest("#ctxMenu")) ctxMenu.classList.add("hidden");
+});
+
+function ctxEdit() {
+  ctxMenu.classList.add("hidden");
+  if (ctxMe) startEdit(ctxId);
+}
+function ctxPin() {
+  ctxMenu.classList.add("hidden");
+  const s = msgStore[ctxId]; if (!s) return;
+  const pinning = pinnedId !== ctxId;
+  socket.emit("pinMessage", {
+    roomId, messageId: ctxId, pinned: pinning,
+    text: s.text || "", username: s.username || ""
+  });
+}
+function ctxDelete() {
+  ctxMenu.classList.add("hidden");
+  document.getElementById("msg_" + ctxId)?.remove();
+  if (pinnedId === ctxId) doUnpin();
+}
+
+// ══════════════════════════════════════════════
+//  TYPING
+// ══════════════════════════════════════════════
+let typingTimer = null, typingSet = new Set();
+function onTyping() {
+  socket.emit("typing", { roomId, username });
+  clearTimeout(typingTimer);
+  typingTimer = setTimeout(() => socket.emit("stopTyping", { roomId }), 2000);
+}
+socket.on("userTyping",     n => { typingSet.add(n);    updateTyping(); });
+socket.on("userStopTyping", n => { typingSet.delete(n); updateTyping(); });
+function updateTyping() {
+  typingBar.textContent = typingSet.size ? [...typingSet].join(", ") + " typing…" : "";
+}
+
+// ══════════════════════════════════════════════
+//  VOICE RECORDING (voice messages)
+//
+//  Fix 1: detect supported MIME type before creating MediaRecorder
+//  Fix 2: call rec.start() only after ondataavailable is wired up
+//  Fix 3: collect data every 250ms so we always have chunks
+// ══════════════════════════════════════════════
+let rec = null, recChunks = [], isRec = false, recStream = null;
+
+async function toggleRec() {
+  if (!isRec) {
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+
+      // pick best supported type
+      const mime = ["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/ogg"]
+        .find(t => MediaRecorder.isTypeSupported(t)) || "";
+
+      rec = new MediaRecorder(recStream, mime ? { mimeType: mime } : {});
+      recChunks = [];
+
+      rec.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+
+      rec.onstop = () => {
+        if (!recChunks.length) { toast("Nothing recorded."); return; }
+        const blob = new Blob(recChunks, { type: rec.mimeType || "audio/webm" });
+        const reader = new FileReader();
+        reader.onload = () => {
+          socket.emit("sendRoomMessage", {
+            room_id: roomId, sender_id: userId, file_url: reader.result, type: "audio"
+          });
+        };
+        reader.readAsDataURL(blob);
+        recStream.getTracks().forEach(t => t.stop());
+        recStream = null;
+      };
+
+      // timeslice = 250ms so ondataavailable fires regularly
+      rec.start(250);
+      isRec = true;
+      recBtn.textContent = "⏹";
+      recBtn.classList.add("recording");
+      toast("🎙 Recording… tap ⏹ to send");
+
+    } catch(e) {
+      toast("Mic denied: " + e.message);
+    }
+  } else {
+    if (rec && rec.state !== "inactive") rec.stop();
+    isRec = false;
+    recBtn.textContent = "🎤";
+    recBtn.classList.remove("recording");
+  }
+}
+
+// ══════════════════════════════════════════════
+//  WEBRTC CALL (working — unchanged logic)
+// ══════════════════════════════════════════════
+let localStream = null, peer = null;
+let callType = null, callTarget = null;
+let micOn = true, camOn = true, iceQueue = [];
+let timerInt = null, timerSec = 0;
+
+const ICE = { iceServers:[
+  { urls:"stun:stun.l.google.com:19302" },
+  { urls:"stun:stun1.l.google.com:19302" }
+]};
+
+function setStatus(t) { callStatusEl.textContent = t; voiceStatus.textContent = t; }
+
+async function startCall(type) {
+  callType = type;
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:type==="video" });
+  } catch(e) { toast("Camera/mic denied: "+e.message); return; }
+  localVideo.srcObject = localStream;
+  showOverlay(false); setStatus("Calling…");
+  socket.emit("startCall", { roomId, type, username });
+}
+
+socket.on("incomingCall", ({ from, type, username: cname }) => {
+  if (peer) return;
+  callTarget=from; callType=type;
+  callerNameEl.textContent = cname||"Someone";
+  voiceNameEl.textContent  = cname||"Peer";
+  remoteLabel.textContent  = cname||"Peer";
+  callTypeLabel.textContent = type==="video" ? "📹 Video call…" : "📞 Voice call…";
+  showOverlay(true); setStatus("Incoming…");
+});
+
+async function acceptCall() {
+  ringingBox.classList.add("hidden"); setStatus("Connecting…");
+  try {
+    localStream = await navigator.mediaDevices.getUserMedia({ audio:true, video:callType==="video" });
+  } catch(e) { toast("Cam/mic denied: "+e.message); cleanupCall(); return; }
+  localVideo.srcObject = localStream;
+  showActiveCall();
+  socket.emit("acceptCall", { to: callTarget });
+}
+
+function rejectCall() { socket.emit("rejectCall", { to: callTarget }); cleanupCall(); }
+
+socket.on("callAccepted", async ({ calleeId }) => {
+  callTarget = calleeId; showActiveCall(); setStatus("Connecting…");
+  await createPeer(true);
+});
+socket.on("callRejected", () => { setStatus("Declined."); setTimeout(cleanupCall,2000); });
+socket.on("callBusy",     () => toast("Room already in a call."));
+socket.on("callEnded",    ()  => cleanupCall());
+
+async function createPeer(offerer) {
+  peer = new RTCPeerConnection(ICE);
+  localStream.getTracks().forEach(t => peer.addTrack(t, localStream));
+  peer.ontrack = ({ streams }) => {
+    remoteVideo.srcObject = streams[0]; setStatus("Connected ✅"); startTimer();
+  };
+  peer.onicecandidate = ({ candidate }) => {
+    if (candidate && callTarget)
+      socket.emit("signal", { to: callTarget, data: { type:"candidate", candidate } });
+  };
+  peer.onconnectionstatechange = () => {
+    const s = peer?.connectionState;
+    if (s==="connected")                    { setStatus("Connected ✅"); startTimer(); }
+    if (s==="failed")                       { retryPeer(offerer); }
+    if (s==="disconnected"||s==="closed")   { setStatus("Ended."); setTimeout(cleanupCall,1500); }
+  };
+  if (offerer) {
+    const offer = await peer.createOffer();
+    await peer.setLocalDescription(offer);
+    socket.emit("signal", { to: callTarget, data: { type:"offer", sdp: offer } });
+  }
+}
+
+socket.on("signal", async ({ from, data }) => {
+  if (!callTarget) callTarget = from;
+  if (data.type === "offer") {
+    if (!peer) await createPeer(false);
+    await peer.setRemoteDescription(new RTCSessionDescription(data.sdp));
+    for (const c of iceQueue) await peer.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+    iceQueue = [];
+    const answer = await peer.createAnswer();
+    await peer.setLocalDescription(answer);
+    socket.emit("signal", { to: from, data: { type:"answer", sdp: answer } });
+  } else if (data.type === "answer") {
+    if (peer && peer.signalingState==="have-local-offer") {
+      await peer.setRemoteDescription(new RTCSessionDescription(data.sdp));
+      for (const c of iceQueue) await peer.addIceCandidate(new RTCIceCandidate(c)).catch(()=>{});
+      iceQueue = [];
+    }
+  } else if (data.type === "candidate") {
+    if (peer && peer.remoteDescription)
+      await peer.addIceCandidate(new RTCIceCandidate(data.candidate)).catch(()=>{});
+    else iceQueue.push(data.candidate);
+  }
+});
+
+function retryPeer(offerer) {
+  const p=peer; peer=null; iceQueue=[]; p?.close();
+  setTimeout(()=>createPeer(offerer),1500);
+}
+function endCall() { socket.emit("endCall",{roomId}); cleanupCall(); }
+function cleanupCall() {
+  stopTimer();
+  localStream?.getTracks().forEach(t=>t.stop()); peer?.close();
+  localStream=null; peer=null; callTarget=null;
+  micOn=true; camOn=true; iceQueue=[];
+  localVideo.srcObject=null; remoteVideo.srcObject=null;
+  ctrlMic.textContent="🎤"; ctrlMic.classList.remove("off");
+  ctrlCam.textContent="📷"; ctrlCam.classList.remove("off");
+  callOverlay.classList.add("hidden");
+}
+function toggleMic() { micOn=!micOn; localStream?.getAudioTracks().forEach(t=>t.enabled=micOn); ctrlMic.textContent=micOn?"🎤":"🔇"; ctrlMic.classList.toggle("off",!micOn); }
+function toggleCam() { camOn=!camOn; localStream?.getVideoTracks().forEach(t=>t.enabled=camOn); ctrlCam.textContent=camOn?"📷":"🚫"; ctrlCam.classList.toggle("off",!camOn); }
+
+function showOverlay(inc) {
+  callOverlay.classList.remove("hidden");
+  if (inc) { ringingBox.classList.remove("hidden"); activeCall.classList.add("hidden"); }
+  else showActiveCall();
+}
+function showActiveCall() {
+  activeCall.classList.remove("hidden"); ringingBox.classList.add("hidden");
+  if (callType==="video") { videoGrid.classList.remove("hidden"); voiceCard.classList.add("hidden"); }
+  else { videoGrid.classList.add("hidden"); voiceCard.classList.remove("hidden"); }
+}
+function startTimer() {
+  if (timerInt) return; timerSec=0; callTimer.textContent="00:00";
+  timerInt=setInterval(()=>{ timerSec++; callTimer.textContent=pad(Math.floor(timerSec/60))+":"+pad(timerSec%60); },1000);
+}
+function stopTimer() { clearInterval(timerInt); timerInt=null; timerSec=0; callTimer.textContent="00:00"; }
+function pad(n) { return String(n).padStart(2,"0"); }
+
+// ══════════════════════════════════════════════
+//  GAMES
+// ══════════════════════════════════════════════
+let myRole=null, myGame=null, pendingInvite=null, myRpsChoice=null;
+
+function openGame()  { gameModal.classList.remove("hidden"); showPanel("gameMenu"); }
+function closeGame() { gameModal.classList.add("hidden"); }
+function showPanel(id) {
+  ["gameMenu","gameWait","gameInvBanner","tttBoard","rpsBoard"]
+    .forEach(p=>document.getElementById(p).classList.add("hidden"));
+  document.getElementById(id).classList.remove("hidden");
+}
+
+function inviteGame(game) { myGame=game; socket.emit("gameInvite",{roomId,game}); showPanel("gameWait"); }
+
+socket.on("gameInvite", ({from,username:uname,game}) => {
+  pendingInvite={from,game};
+  inviterName.textContent   = uname;
+  inviteGameType.textContent = game==="ttt"?"Tic Tac Toe":"Rock Paper Scissors";
+  gameModal.classList.remove("hidden"); showPanel("gameInvBanner");
+});
+
+function acceptGame() {
+  if (!pendingInvite) return;
+  socket.emit("gameAccept",{roomId,to:pendingInvite.from,game:pendingInvite.game});
+  pendingInvite=null;
+}
+
+socket.on("gameStart", ({game,state,role}) => {
+  myGame=game; myRole=role; myRpsChoice=null;
+  if (game==="ttt") { showPanel("tttBoard"); renderTTT(state); }
+  else { showPanel("rpsBoard"); rpsStatus.textContent="Pick your move!"; rpsResult.textContent=""; document.querySelectorAll(".rps-btn").forEach(b=>b.disabled=false); }
+});
+socket.on("gameState", state => { if(myGame==="ttt") renderTTT(state); else renderRPS(state); });
+socket.on("gameClosed", () => { myGame=null; closeGame(); });
+
+function renderTTT(state) {
+  const myTurn=state.turn===socket.id;
+  tttGrid.innerHTML=state.board.map((c,i)=>`
+    <button class="ttt-cell${c?" taken":""}${c==="X"?" x":""}${c==="O"?" o":""}"
+      onclick="tttMove(${i})" ${c||state.winner||!myTurn?"disabled":""}>${c||""}</button>`
+  ).join("");
+  tttStatus.textContent=state.winner==="draw"?"🤝 Draw!":state.winner?(state.winner===myRole?"🏆 You won!":"😔 You lost."):myTurn?`Your turn (${myRole})`:"Opponent's turn…";
+}
+function tttMove(i) { socket.emit("gameMove",{roomId,move:{i,mark:myRole}}); }
+
+function rpsMove(choice) {
+  if (myRpsChoice) return; myRpsChoice=choice;
+  document.querySelectorAll(".rps-btn").forEach(b=>b.disabled=true);
+  rpsStatus.textContent="You picked "+{rock:"🪨",paper:"📄",scissors:"✂️"}[choice]+". Waiting…";
+  socket.emit("gameMove",{roomId,move:{choice}});
+}
+function renderRPS(state) {
+  if (!state.result) return;
+  const {winner,c1,c2}=state.result;
+  const em={rock:"🪨",paper:"📄",scissors:"✂️"};
+  rpsResult.innerHTML=`<div class="rps-show">${em[c1]} vs ${em[c2]}</div>
+    <div class="rps-verdict">${winner==="draw"?"🤝 Draw!":(winner===socket.id?"🏆 You win!":"😔 You lose.")}</div>`;
+  rpsStatus.textContent="Round done!"; myRpsChoice=null;
+  setTimeout(()=>document.querySelectorAll(".rps-btn").forEach(b=>b.disabled=false),2500);
+}
+function resetGame() { myRpsChoice=null; socket.emit("gameReset",{roomId}); }
+function quitGame()  { myGame=null; socket.emit("gameEnd",{roomId}); closeGame(); }
+
+// ══════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════
+function copyCode() { navigator.clipboard.writeText(roomCode.innerText); toast("Room code copied!"); }
+
+function toast(msg) {
+  const t=document.createElement("div"); t.className="toast"; t.textContent=msg;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2800);
+}
+function esc(s) {
+  return String(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+</script>
+</body>
+</html>

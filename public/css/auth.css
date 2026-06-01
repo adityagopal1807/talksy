@@ -1,0 +1,142 @@
+/* ================= GLOBAL ================= */
+body {
+  margin: 0;
+  font-family: 'Segoe UI', sans-serif;
+
+  /* NEW BACKGROUND */
+  background: linear-gradient(135deg, #dbeafe, #ccfbf1, #ecfeff);
+  
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  color: #1e293b;
+}
+
+/* ================= CONTAINER ================= */
+.auth-container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+/* ================= BOX ================= */
+.auth-box {
+  background: #ffffff;
+  padding: 40px 35px;
+  border-radius: 16px;
+  width: 320px;
+  text-align: center;
+
+  border: 1px solid #dbeafe;
+  box-shadow: 0 15px 35px rgba(0, 0, 0, 0.1);
+}
+.error-msg {
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: all 0.3s ease;
+
+  font-size: 13px;
+  color: #ef4444;
+  text-align: left;
+  margin-bottom: 10px;
+}
+
+.error-msg.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* input error highlight */
+input.error {
+  border: 1px solid #ef4444;
+}
+/* ================= TITLE ================= */
+.auth-box h2 {
+  margin-bottom: 25px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  color: #0f172a;
+}
+
+/* ================= INPUT ================= */
+.auth-box input {
+  width: 100%;
+  padding: 12px 15px;
+  margin: 10px 0;
+  border-radius: 10px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdfa;
+  color: #0f172a;
+  outline: none;
+  transition: 0.25s;
+}
+
+/* placeholder */
+.auth-box input::placeholder {
+  color: #94a3b8;
+}
+
+/* focus effect */
+.auth-box input:focus {
+  border-color: #34d399;
+  background: #ecfeff;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.3);
+}
+
+/* ================= BUTTON ================= */
+.auth-box button {
+  width: 100%;
+  padding: 12px;
+  margin-top: 15px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #38bdf8, #34d399);
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.25s;
+}
+
+/* hover */
+.auth-box button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(56, 189, 248, 0.3);
+}
+
+/* ================= LINK ================= */
+.auth-box a {
+  display: inline-block;
+  margin-top: 15px;
+  color: #0ea5e9;
+  text-decoration: none;
+  font-size: 14px;
+}
+
+.auth-box a:hover {
+  text-decoration: underline;
+}
+
+/* ================= SMALL TEXT ================= */
+.auth-box p {
+  margin-top: 15px;
+  font-size: 13px;
+  color: #64748b;
+}
+
+/* ================= ANIMATION ================= */
+.auth-box {
+  animation: fadeIn 0.5s ease;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
